@@ -1,0 +1,67 @@
+<div class="shell">
+ <aside class="sidebar">
+  <div class="brand"><div class="brand-mark">N</div><div><b>NORTHGATE</b><small>COVER · AGENT PORTAL</small></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <button [class.active]="active==='quotes'" (click)="nav('quotes')"><span>＋</span> New quote</button>
+  <button [class.active]="active==='policies'" (click)="nav('policies')"><span>▤</span> Policies</button>
+  @if(selected){<button [class.active]="active==='detail'" (click)="nav('detail')"><span>◫</span> Policy detail</button>}
+  <div class="sidebar-bottom"><div class="avatar">DA</div><div><b>Demo Agent</b><small>Northgate team</small></div><span class="online"></span></div>
+ </aside>
+ <main>
+  <header><div><div class="eyebrow">AGENT WORKSPACE / {{active==='quotes'?'QUOTING':active==='policies'?'POLICY REGISTER':'POLICY MANAGEMENT'}}</div><h1>{{active==='quotes'?'Create a quote':active==='policies'?'Policy register':'Policy overview'}}</h1></div><div class="header-right"><span class="live-dot" [class.offline]="apiConnected===false"></span>{{apiConnected===false ? 'API unavailable' : apiConnected===true ? 'API connected' : 'Checking API connection…'}}</div></header>
+  <div class="toast-stack" aria-live="polite" aria-atomic="true">
+   @if(error){<div class="toast toast-error"><span class="toast-icon">!</span><div><b>Something needs attention</b><p>{{error}}</p></div><button aria-label="Dismiss error" (click)="error=''">×</button></div>}
+   @if(success){<div class="toast toast-success"><span class="toast-icon">✓</span><div><b>All done</b><p>{{success}}</p></div><button aria-label="Dismiss notification" (click)="success=''">×</button></div>}
+  </div>
+  @if(busy){<div class="operation-progress" role="status"><div class="progress-copy"><span class="progress-spinner"></span><b>{{busyLabel}}</b><small>Please wait while we securely process your request</small></div><div class="progress-track"><span></span></div></div>}
+  @if(active==='quotes'){
+   <section class="intro"><div><span class="step">R01 · QUOTE CREATION</span><h2>Protect a business with confidence.</h2><p>Enter the business details to calculate an annual premium and determine whether manual review is required.</p></div><div class="shield">✦</div></section>
+   <div class="content-grid">
+    <section class="panel"><div class="panel-head"><div><h3>Business details</h3><p>All fields are required unless marked optional.</p></div><span class="tag">NEW QUOTE</span></div>
+     <form (ngSubmit)="createQuote()">
+      <label>Business name<input name="businessName" [(ngModel)]="quoteForm.businessName" placeholder="e.g. Northwind Bakery" required maxlength="160"></label>
+      <label>Business type<select name="businessType" [(ngModel)]="quoteForm.businessType">@for(t of businessTypes;track t){<option [value]="t">{{t==='RetailShop'?'Retail shop':t}}</option>}</select></label>
+      <label>Insured value <span class="hint">EUR · 10,000 – 2,000,000</span><div class="money-input"><span>€</span><input type="number" name="insuredValue" [(ngModel)]="quoteForm.insuredValue" min="10000" max="2000000" step="1000" required></div></label>
+      <label>Policy start date<input type="date" name="startDate" [(ngModel)]="quoteForm.startDate" required></label>
+      <div class="rule-note"><span>ⓘ</span><div><b>Review rule</b><p>Quotes with an insured value above €500,000 require manual approval before issue.</p></div></div>
+      <button class="primary" [disabled]="busy">{{busy ? "Calculating…" : "Calculate premium"}} <span>→</span></button>
+     </form>
+    </section>
+    <section class="panel result-panel">
+     @if(quote){<div class="result-top"><span class="step">QUOTE RESULT</span><span class="pill" [class]="statusClass(quote.status)">{{quote.status}}</span></div><div class="quote-number">{{quote.quoteNumber}}</div><div class="premium">{{money(quote.annualPremium)}}<small>/ year</small></div><p class="muted">{{quote.businessName}} · {{quote.businessType}}</p><div class="stats"><div><small>Insured value</small><b>{{money(quote.insuredValue)}}</b></div><div><small>Valid until</small><b>{{quote.expiresOn|date:'mediumDate'}}</b></div></div>
+      @if(quote.requiresReview){<div class="review-box"><b>Manual review required</b><p>This quote exceeds the configured threshold and needs an agent decision.</p><textarea name="reviewReason" [(ngModel)]="reviewReason" rows="2"></textarea><div class="actions"><button class="secondary" [disabled]="busy||quote.status!=='PendingReview'" (click)="review(false)">Reject</button><button class="primary compact" [disabled]="busy||quote.status!=='PendingReview'" (click)="review(true)">Approve</button></div></div>}
+      @if(quote.status==='Approved'){<button class="primary full" [disabled]="busy" (click)="issue()">{{busy ? "Issuing policy…" : "Issue policy →"}}</button>}
+      @if(policyResult){<div class="issued"><b>Policy issued</b><strong>{{policyResult.policyNumber}}</strong><button class="secondary" (click)="openPolicy(policyResult!)">View policy</button></div>}
+     }@else{<div class="empty-result"><div class="empty-icon">€</div><h3>Your quote will appear here</h3><p>Complete the business details and calculate the annual premium. Review status and next actions will be shown here.</p><div class="mini-line"></div><small>LIVE CALCULATION · BACKEND RATING</small></div>}
+    </section>
+   </div>
+  }
+  @if(active==='policies'){
+   <section class="panel"><div class="panel-head"><div><h3>Policy register</h3><p>Search by policy number or business name, then filter by status.</p></div><span class="tag">{{totalItems}} RECORDS</span></div>
+    <div class="filters"><input [(ngModel)]="search" placeholder="Search policy or business…" (keyup.enter)="searchNow()"><select [(ngModel)]="status" (change)="searchNow()"><option>All</option><option>Active</option><option>Cancelled</option><option>Expired</option></select><button class="secondary" [disabled]="busy" (click)="searchNow()">{{busy ? "Searching…" : "Search"}}</button></div>
+    <div class="table-wrap"><table><thead><tr><th>POLICY</th><th>BUSINESS</th><th>INSURED VALUE</th><th>ANNUAL PREMIUM</th><th>STATUS</th><th></th></tr></thead><tbody>
+     @for(p of policies;track p.id){<tr><td><b>{{p.policyNumber}}</b><small>{{p.startDate|date:'mediumDate'}} – {{p.endDate|date:'mediumDate'}}</small></td><td>{{p.businessName}}<small>{{p.businessType}}</small></td><td>{{money(p.insuredValue)}}</td><td><b>{{money(p.annualPremium)}}</b></td><td><span class="pill" [class]="statusClass(p.status)">{{p.status}}</span></td><td><button class="text-button" (click)="openPolicy(p)">Open →</button></td></tr>}
+     @empty{<tr><td colspan="6" class="empty-cell">No policies found. Create a quote and issue a policy to get started.</td></tr>}
+    </tbody></table></div><div class="pagination"><span>Showing {{policies.length}} of {{totalItems}} policies · Page {{page}} of {{totalPages||1}}</span><div><button class="secondary small" [disabled]="page<=1||busy" (click)="changePage(page-1)">Previous</button><button class="secondary small" [disabled]="page>=totalPages||busy" (click)="changePage(page+1)">Next</button></div></div>
+   </section>
+  }
+  @if(active==='detail'&&selected){
+   <div class="backline"><button class="text-button" (click)="nav('policies')">← Back to policies</button><span class="pill" [class]="statusClass(selected.status)">{{selected.status}}</span></div>
+   <section class="detail-hero"><div><span class="step">{{selected.policyNumber}} · VERSION {{selected.currentVersion}}</span><h2>{{selected.businessName}}</h2><p>{{selected.businessType}} · {{selected.startDate|date:'mediumDate'}} – {{selected.endDate|date:'mediumDate'}}</p></div><div class="detail-premium"><small>CURRENT ANNUAL PREMIUM</small><strong>{{money(selected.annualPremium)}}</strong></div></section>
+   <div class="detail-grid"><section class="panel"><div class="panel-head"><div><h3>Policy history</h3><p>Immutable versions and premium movements.</p></div></div>
+    @if(historyData){<div class="timeline"><div class="timeline-title">VERSIONS</div>@for(v of historyData.versions;track v.id){<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-content"><div class="timeline-row"><b>Version {{v.versionNumber}}</b><span class="pill" [class]="statusClass(v.status)">{{v.status}}</span></div><p>{{v.reason}}</p><small>{{v.effectiveDate|date:'mediumDate'}} · {{v.actor}} · {{v.createdAt|date:'medium'}}</small><div class="version-values"><span>Insured {{money(v.insuredValue)}}</span><b>{{money(v.annualPremium)}} / year</b></div></div></div>}</div>
+     <div class="movement-head">PREMIUM MOVEMENTS</div><div class="movement-list">@for(m of historyData.premiumMovements;track m.id){<div class="movement"><div><b>{{m.type}}</b><small>{{m.effectiveDate|date:'mediumDate'}} · {{m.reason}}</small><small>By {{m.actor}} · {{m.createdAt|date:'medium'}}</small></div><strong [class.negative]="m.amount<0">{{m.amount>0?'+':''}}{{money(m.amount)}}</strong></div>}</div>
+    }@else{<p class="muted">Loading policy history…</p>}
+   </section>
+   <section class="panel actions-panel"><h3>Policy actions</h3><p class="muted">Changes are submitted to the API and recorded in the audit history.</p>
+    @if(selected.status==='Active'){
+     <form (ngSubmit)="submitEndorsement()"><h4>Endorse policy</h4><label>New insured value<input type="number" name="newInsuredValue" [(ngModel)]="endorsement.newInsuredValue" min="10000" max="2000000" required></label><label>Effective date<input type="date" name="endorseDate" [(ngModel)]="endorsement.effectiveDate" required></label><label>Reason<textarea name="endorseReason" [(ngModel)]="endorsement.reason" required></textarea></label><button class="primary full" [disabled]="busy">{{busy ? "Saving…" : "Submit endorsement"}}</button></form>
+     <div class="form-divider"></div>
+     <form (ngSubmit)="submitCancellation()"><h4>Cancel policy</h4><label>Effective date<input type="date" name="cancelDate" [(ngModel)]="cancellation.effectiveDate" required></label><label>Reason<textarea name="cancelReason" [(ngModel)]="cancellation.reason" required></textarea></label><button class="danger full" [disabled]="busy">{{busy ? "Processing…" : "Cancel policy"}}</button></form>
+    }@else{<div class="locked"><b>Policy actions unavailable</b><p>Only active policies can be endorsed or cancelled.</p></div>}
+   </section></div>
+  }
+  <footer>Northgate Cover · Agent workspace <span>DEMO ENVIRONMENT</span></footer>
+ </main>
+</div>
+

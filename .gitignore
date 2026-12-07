@@ -1,0 +1,21 @@
+# .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# SQLite local runtime data
+**/northgate-cover.db
+**/northgate-cover.db-shm
+**/northgate-cover.db-wal
+
+# Angular / Node
+**/node_modules/
+**/dist/
+**/.angular/
+
+# IDE / OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
