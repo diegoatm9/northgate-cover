@@ -94,24 +94,25 @@ I'd reconsider this approach if the domain became significantly more complex or 
 ## Q05
 *About 250 words.*
 
-I wouldn't commit to the full 34-point story, especially with a velocity of 30 points and only eight working days left. I'd first clarify with the Product Owner what the sponsor actually expects to see: a working upload flow or a complete document approval process.
+I wouldn't commit to the full 34-point story with a velocity of 30 points and only eight working days remaining. First, I'd ask the Product Owner what the sponsor expects to see at the sprint review: a working upload flow or a complete document approval process.
 
-I'd split the story into smaller, deliverable increments. For this sprint, I'd target a basic upload flow where suppliers can select and upload a document, with backend validation, secure storage and clear feedback when the upload succeeds or fails.
+I'd split the story into smaller increments. For this sprint, I'd target a secure upload flow with backend validation, file storage, malware scanning and clear feedback to the supplier.
 
-I'd prioritize defining the allowed file types and size limits, since these are essential for a safe initial release. Malware scanning must also be addressed before accepting real documents into the production workflow.
+I'd clarify the allowed file types, size limits, approval responsibility and expected behavior when scanning or uploading fails. These decisions are essential before accepting real documents.
 
-I'd postpone document approval workflows, notifications and advanced management features until the next stories.
+I'd organize the work so backend developers handle validation, storage and scanning integration, frontend developers build the upload experience, and QA validates successful uploads, rejected files and failure scenarios. I'd coordinate dependencies and agree on the scope with the PO.
 
 **Acceptance criteria for the first slice:**
-- Suppliers can upload supported file types within the defined size limit.
-- Invalid files are rejected with a clear error message.
-- Successfully uploaded documents are securely stored and linked to the supplier.
-- Failed uploads provide feedback and don't create incomplete records.
-- Upload functionality is covered by automated tests.
+- Suppliers can upload supported file types within the agreed size limit.
+- Invalid files are rejected with a meaningful error.
+- Uploaded documents remain in a `PendingScan` state until malware scanning completes.
+- Only documents marked as clean can proceed to approval or registration.
+- Rejected files are isolated and cannot be accessed as valid documents.
+- Failed uploads provide feedback and do not create incomplete records.
 
-As the TL, I'd work with the team to estimate the slice, validate dependencies and agree on a realistic commitment with the PO.
+I'd postpone advanced approval workflows and notifications if they are not essential for the first slice.
 
-I'd change the plan if security requirements, storage dependencies or business rules prevent delivering a safe, working upload flow within the sprint.
+I'd change the commitment if security dependencies or scanning integration cannot be completed safely within the sprint. I'd rather demonstrate a smaller, secure feature than promise an upload flow that exposes the business to risk.
 
 ---
 
@@ -181,21 +182,23 @@ If the application developed more complex state transitions, extensive cross-fea
 ## Q09
 *About 250-300 words.*
 
-I would use an incremental migration strategy, not a full rewrite or an immediate move to microservices.
+I would use an incremental migration strategy, not a full rewrite or an immediate move to microservices. With 12 months, eight developers, six integrations and no automated tests, reducing migration risk must come first.
 
-First, reduce risk. During the initial phase, I'd document dependencies, integrations and database usage, while adding characterization tests around critical business flows. I'd prioritize stabilizing the two modules causing most incidents. For the module with monthly rule changes, I'd isolate the business rules and cover them with automated tests.
+**Months 1–2: Understand and stabilize.** I'd map the six integrations, the 400 stored procedures and the most critical business flows. I'd involve the team in adding characterization tests around existing behavior. I'd prioritize the two modules responsible for most incidents, especially the one with monthly business-rule changes.
 
-Second, prepare the cloud environment. I'd establish monitoring, deployment pipelines, security, backups and rollback procedures. With eight developers, I'd organize work across application stabilization and testing, cloud infrastructure, and integration/database compatibility. I'd coordinate the architecture and remain hands-on with the highest-risk areas.
+**Months 3–4: Prepare the cloud environment.** I'd establish deployment pipelines, monitoring, security, backups and rollback procedures. I'd validate compatibility with the managed hosting options and SQL Server services.
 
-Third, migrate progressively. I'd initially keep the monolith together and assess compatibility with Windows App Service, using Windows VMs or containers if required. For SQL Server, I'd assess Azure SQL Managed Instance before considering a less compatible database option. I'd migrate and validate integrations progressively rather than moving everything at once.
+**Months 5–8: Migrate incrementally.** I'd move the application while keeping the monolith together initially. I'd validate database compatibility and migrate integrations progressively, rather than changing everything at once. The team would work in parallel across application changes, database compatibility and integration testing.
 
-Finally, rehearse and cut over. I'd test data migration, synchronization, application behavior and rollback procedures. To stay within the two-hour downtime limit, I'd evaluate replication or change data capture where appropriate, followed by a controlled cutover and traffic switch.
+**Months 9–10: Validate.** I'd run performance, security and data consistency tests, rehearse migration and test rollback procedures.
 
-The point of no return is the production cutover when the cloud environment becomes the source of truth for writes. I'd only do this after successful rehearsals, data validation and a tested rollback plan.
+**Months 11–12: Cut over.** I'd use replication or change data capture where appropriate to minimize downtime, followed by a controlled traffic switch. The two-hour downtime limit must be validated through rehearsals, not assumed.
 
-I'd discard a big-bang rewrite, premature microservices and rewriting all 400 stored procedures.
+The point of no return is when the cloud environment becomes the source of truth for production writes. I'd only proceed after data validation and a tested rollback plan.
 
-I'd change the plan if compatibility blockers, integration latency, data consistency or migration rehearsals showed that the proposed approach couldn't meet the 12-month deadline or downtime requirements.
+I'd discard a big-bang rewrite, premature microservices and rewriting all 400 stored procedures without evidence that it is necessary.
+
+I'd change the plan if compatibility issues, integration dependencies or migration rehearsals showed that the 12-month target or downtime limit was at risk.
 
 ---
 
@@ -223,42 +226,40 @@ I'd reconsider Cosmos DB if SQL Server couldn't meet throughput or latency targe
 ## Q11
 *About 250-300 words.*
 
-I would prioritize **compliance**, while protecting privacy, performance and cost through the architecture.
+I would prioritize audit completeness because the seven-year retention requirement is mandatory, while protecting privacy, performance and cost through the design.
 
-In ASP.NET Core, I'd implement dedicated audit middleware to capture request and response bodies using bounded streaming. Instead of writing directly to the final storage during each request, I'd publish complete audit records to a durable queue. A background worker would process and archive them.
+In ASP.NET Core, I'd implement dedicated audit middleware to capture the required request and response data using bounded streaming. I'd send audit records to a durable messaging system and archive them in encrypted object storage with restricted access and immutable seven-year retention.
 
-I'd store the original payloads encrypted in restricted object storage, with a seven-year immutable retention policy. Metadata such as request ID, timestamp, endpoint and status code would be indexed separately.
+A key requirement is that an API operation must not be reported as successful until its corresponding audit record is durably captured. If the messaging system or archive pipeline becomes unavailable, I'd define a controlled failure or recovery mechanism rather than silently losing records. This behavior must be agreed with the product and compliance teams.
 
-For privacy, I'd exclude credentials, tokens and unnecessary headers. Operational logs would contain masked or pseudonymized identifiers, while original personal data would only remain in the protected audit archive when legally required.
+For privacy, I'd exclude credentials, access tokens and unnecessary headers. I'd work with the privacy officer to identify which personal fields are legally required in the retained payloads and apply appropriate access controls, encryption and retention policies.
 
-I'd discard standard HTTP body logging as the audit mechanism, synchronous database writes and sampling, because they introduce performance risks or compromise audit completeness.
+I'd discard ordinary application logging as the only audit mechanism, sampling and unprotected database storage. They cannot guarantee complete, secure retention.
 
-The trade-off is additional infrastructure and storage cost. I'd optimize through compression, batching and lifecycle policies, but wouldn't silently sacrifice required audit records to reduce costs.
+The trade-off is additional infrastructure and some latency. I'd use batching, compression and asynchronous archival, then load-test realistic payload sizes at 1,200 requests per second, targeting p95 below 300 ms.
 
-I'd validate the design with load tests at 1,200 requests per second, checking p95 latency, queue durability and recovery during failures.
-
-I'd reconsider the architecture if legal review changed the retention requirements or load testing showed that the design couldn't meet the latency target.
+I'd revisit the design if legal review changed the retention scope or performance tests showed that the proposed approach could not meet the requirements.
 
 ---
 
 ## Q12
 *About 250 words.*
 
-I would first bring both stakeholders together to clarify the business rules, approval risks and compliance requirements. I wouldn't start implementing until we agree on which orders actually require approval.
+I would first bring the sales director, compliance lead and product owner together to agree on the business rules. I wouldn't remove the approval step or add a checkbox to bypass it without understanding the financial and compliance risks.
 
-My proposal would be a risk-based workflow: eligible low-risk orders could be automatically approved, while orders above 50,000 would require two independent approvers. Exceptions, such as unusual discounts or orders outside budget, would follow a manual approval process.
+My proposal would be a risk-based workflow. Orders up to 50,000 could be automatically approved when they meet agreed business rules, while orders above 50,000 must require two independent approvers. Exceptions, such as orders outside budget or with unusual conditions, would also require manual review. Compliance must validate the criteria before implementation.
 
-With six developers and a three-week window, I'd organize the team into two backend developers, two frontend developers and one developer focused on integrations and audit requirements. I'd lead the design, coordinate stakeholder decisions and remain hands-on with architecture and code reviews.
+With six developers and a three-week window, I'd organize the work into four areas: two developers on backend approval rules, two on the frontend workflow, one on automated testing and audit requirements, and one on integrations and notifications. I'd coordinate stakeholder decisions, review the architecture and remain involved in critical implementation and code reviews.
 
-**Key requirements:**
-- Functional: configurable approval thresholds, automatic approval rules, two independent approvers above 50,000, exception handling and full approval history.
-- Non-functional: role-based access, segregation of duties, auditability, reliable notifications and a measurable reduction in approval time.
+**Requirements:**
+- Functional: configurable approval thresholds, automatic approval for eligible orders, two independent approvals above 50,000, exception handling and approval history.
+- Non-functional: role-based access, segregation of duties, auditability, reliable notifications and measurable approval turnaround time.
 
-I'd discard the checkbox approach because it allows users to bypass controls without enforcing business rules. I'd also reject removing all approvals, since that conflicts with compliance requirements.
+I'd discard the checkbox approach because it bypasses controls instead of enforcing business rules. I'd also reject removing all approvals.
 
-I'd change the decision if compliance confirmed that additional categories require mandatory approval, or if business data showed that automatic approval introduced unacceptable financial risk.
+I'd change the proposal if compliance identified additional mandatory approval cases or business data showed that automatic approval created unacceptable financial risk.
 
-The goal is to reduce unnecessary delays without weakening financial controls.
+The goal is to reduce unnecessary delays while preserving financial controls.
 
 ---
 
